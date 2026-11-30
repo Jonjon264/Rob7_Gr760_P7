@@ -216,7 +216,7 @@ class QwenAgent:
                              "If yes, return a JSON object with a boolean 'match' set to true and a string "
                              "'message' telling the person to get their package.\n"
                              "If no, return a JSON object with 'match' set to false and a string 'message' "
-                             "telling the person mentioned in the prompt to step into frame.\n"
+                             "telling the person mentioned in the prompt to please stand in front of the robot.\n"
                              "MAKE NO MISTAKES"
 
                         )
