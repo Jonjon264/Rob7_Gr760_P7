@@ -41,14 +41,14 @@ RUN apt update && \
 # Voice dependencies (Raspberry Pi stack, see requirements-voice.txt).
 COPY ros2_ws/src/qwen_voice_manager/requirements-voice.txt /tmp/requirements-voice.txt
 
-    # Install Pillow for image processing (used by face_recog).
-RUN python3 -m pip install --no-cache-dir Pillow
-
 RUN python3 -m pip install --no-cache-dir -r /tmp/requirements-voice.txt \
     # openWakeWord goes in without deps: it declares tflite-runtime, which we do not use.
     && python3 -m pip install --no-cache-dir --no-deps openwakeword==0.6.0 \
     # Fetch the wake-word and VAD models now, so the robot needs no internet at first start.
     && python3 -c "import openwakeword; openwakeword.utils.download_models()"
+
+# OpenCV for face_recog. numpy is repeated so this step cannot upgrade it.
+RUN python3 -m pip install --no-cache-dir opencv-python-headless==4.10.0.84 numpy==1.26.4
 
 # Route ALSA applications through the host audio server.
 RUN printf '%s\n' \
