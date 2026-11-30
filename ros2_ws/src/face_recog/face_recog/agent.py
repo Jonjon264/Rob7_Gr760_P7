@@ -1,244 +1,77 @@
+"""FaceMatcher: is a named person in a camera frame? OpenCV YuNet + SFace on the CPU."""
 
-"""
-QwenAgent: image input -> Qwen -> JSON response.
+from pathlib import Path
 
-Flow:
-1. Load rules.txt at startup.
-2. Load reference images from four folders.
-3. Encode and store reference images in memory.
-4. Receive a new JPG image through ask().
-5. Send the image and reference context to Qwen.
-6. Return Qwen's JSON response.
-"""
+import cv2
+import numpy as np
 
-import base64
-#from PIL import Image
-import io
-import mimetypes
-#import os
-import json
+DETECTOR_MODEL = 'face_detection_yunet_2023mar.onnx'
+RECOGNIZER_MODEL = 'face_recognition_sface_2021dec.onnx'
+PHOTO_SUFFIXES = {'.jpg', '.jpeg', '.png', '.webp'}
+DETECT_SIDE = 640  # YuNet only finds faces up to about 300 px, so close-ups must be shrunk
 
 
-#from pathlib import Path
-from openai import OpenAI
+def frame_to_bgr(msg):
+    """Convert an rgb8 or bgr8 sensor_msgs/Image to a BGR array, else None."""
+    if msg.encoding not in ('rgb8', 'bgr8'):
+        return None
+    rows = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.step)
+    image = rows[:, :msg.width * 3].reshape(msg.height, msg.width, 3)
+    if msg.encoding == 'rgb8':
+        image = image[:, :, ::-1]
+    return image.copy()
 
-from . import DEFAULT_CONFIG_DIR
 
+class FaceMatcher:
 
-DEFAULT_BASE_URL = "https://silk-band-magazines-accessories.trycloudflare.com/v1"
-DEFAULT_API_KEY = "PTFT-f_xrp9qFbb83vI_w5vFdmNaQDkE7F942Iuc5lk" 
-MAX_TOKENS = 265000
-MODEL = "qwen3-vl"
+    def __init__(self, people_dir: Path, models_dir: Path, log=print):
+        detector = Path(models_dir) / DETECTOR_MODEL
+        recognizer = Path(models_dir) / RECOGNIZER_MODEL
+        for model in (detector, recognizer):
+            if not model.is_file():
+                raise FileNotFoundError(f'Face model missing: {model}')
+        self._detector = cv2.FaceDetectorYN.create(str(detector), '', (DETECT_SIDE, DETECT_SIDE))
+        self._recognizer = cv2.FaceRecognizerSF.create(str(recognizer), '')
 
-
-class QwenAgent:
-
-    def __init__(self):
-
-        # Initialize Qwen client
-        self.client = OpenAI(
-            base_url=DEFAULT_BASE_URL,
-            api_key=DEFAULT_API_KEY,
-        )
-
-        self.model = MODEL
-
-        # Define paths
-        self.people_dir = DEFAULT_CONFIG_DIR / "People"
-        self.rules_file = DEFAULT_CONFIG_DIR / "rules.txt"
-
-        # Load rules
-        with open(self.rules_file, "r", encoding="utf-8") as file:
-            self.rules = file.read()
-
-        # Load reference images at startup
-        self.people_images = self.load_image_folder(
-            self.people_dir
-        )
-
-        # Build reference context
-        self.reference_context = self.build_reference_context()
-
-        print("QwenAgent initialized.")
-
-        for folder, images in self.people_images.items():
-            print(f"  {folder}: {len(images)} images")
-
-    # --------------------------------------------------
-    # Encode reference images from disk
-    # --------------------------------------------------
-
-    @staticmethod
-    def encode_reference_image(image_path):
-
-        mime_type, _ = mimetypes.guess_type(image_path)
-
-        with open(image_path, "rb") as file:
-            encoded = base64.b64encode(
-                file.read()
-            ).decode("utf-8")
-
-        return f"data:{mime_type};base64,{encoded}"
-
-    # --------------------------------------------------
-    # Encode incoming JPG bytes
-    # --------------------------------------------------
-
-    @staticmethod
-    def encode_input_image(image):
-
-        
-        # Convert Pillow Image to JPEG bytes
-        buffer = io.BytesIO()
-        image.convert("RGB").save(buffer, format="JPEG")
-
-        # Get image bytes
-        image_bytes = buffer.getvalue()
-
-        # Encode to Base64
-        encoded = base64.b64encode(
-            image_bytes
-        ).decode("utf-8")
-
-        return f"data:image/jpeg;base64,{encoded}"
-
-    # --------------------------------------------------
-    # Load reference image folders
-    # --------------------------------------------------
-
-    def load_image_folder(self, folder):
-
-        locations = {}
-
-        for location_folder in sorted(folder.iterdir()):
-
-            if not location_folder.is_dir():
-                continue
-
-            images = []
-
-            for image_path in sorted(location_folder.iterdir()):
-
-                if image_path.suffix.lower() not in [
-                    ".jpg",
-                    ".jpeg",
-                    ".png",
-                    ".webp"
-                ]:
+        self._references = {}
+        for folder in sorted(p for p in Path(people_dir).iterdir() if p.is_dir()):
+            features = []
+            for photo in sorted(folder.iterdir()):
+                if photo.suffix.lower() not in PHOTO_SUFFIXES:
                     continue
+                image = cv2.imread(str(photo))
+                faces = [] if image is None else self._face_features(image)
+                if faces:
+                    features.append(faces[0])
+                else:
+                    log(f'No face found in reference photo {photo.name}')
+            if not features:
+                log(f'ERROR: No usable photo for {folder.name}')
+            self._references[folder.name] = features
+        self.names = list(self._references)
 
-                images.append({
-                    "path": image_path,
-                    "data": self.encode_reference_image(image_path)
-                })
+    def _face_features(self, image):
+        """Return one feature per face in the image, largest face first."""
+        scale = min(DETECT_SIDE / max(image.shape[:2]), 1.0)
+        small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        self._detector.setInputSize((small.shape[1], small.shape[0]))
+        faces = self._detector.detect(small)[1]
+        if faces is None:
+            return []
+        faces[:, :14] /= scale  # box and landmarks, so recognition uses the full resolution
+        faces = sorted(faces, key=lambda face: face[2] * face[3], reverse=True)
+        # feature() reuses its output buffer, so each result must be copied
+        return [self._recognizer.feature(self._recognizer.alignCrop(image, face)).copy()
+                for face in faces]
 
-            if images:
-                locations[location_folder.name] = images
-
-        return locations
-
-    # --------------------------------------------------
-    # Build reference context
-    # --------------------------------------------------
-
-    def build_reference_context(self):
-
-        content = [
-            {
-                "type": "text",
-                "text": (
-                    "The following are reference images of people "
-                    "organized into categories.\n"
-                    "Each category is identified by its folder name.\n"
-                    "Use these images as visual context when "
-                    "identifying people in future input images."
-                )
-            }
+    def score(self, name: str, frame: np.ndarray):
+        """Best cosine similarity between a face in frame and name's photos, or None."""
+        references = self._references.get(name)
+        if not references:
+            return None
+        scores = [
+            self._recognizer.match(face, reference, cv2.FaceRecognizerSF_FR_COSINE)
+            for face in self._face_features(frame)
+            for reference in references
         ]
-
-        for folder_name, images in self.people_images.items():
-
-            content.append({
-                "type": "text",
-                "text": f"Reference category: {folder_name}"
-            })
-
-            for image in images:
-
-                content.append({
-                    "type": "image_url",
-                    "image_url": {
-                        "url": image["data"]
-                    }
-                })
-
-        return content
-
-    # --------------------------------------------------
-    # System prompt
-    # --------------------------------------------------
-
-    def system_prompt(self):
-
-        return (
-            self.rules
-            + "\n\n"
-            + "Use the reference images to identify people in new images. "
-            + "Return your answer ONLY as valid JSON with a boolean for the identification, "
-            "and a string to tell the person to get their package."
-        )
-
-    # --------------------------------------------------
-    # Ask Qwen
-    # --------------------------------------------------
-
-    def ask(self, prompt, image):
-
-        #encoded_image = self.encode_input_image(image)
-
-        messages = [
-            {
-                "role": "system",
-                "content": self.system_prompt()
-            },
-            {
-                "role": "user",
-                "content": self.reference_context
-            },
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": (
-                            f"This is the prompt: {prompt}\n"
-                             "Does the person in the image match the name referenced in the prompt?\n"
-                             "If yes, return a JSON object with a boolean 'match' set to true and a string "
-                             "'message' telling the person to get their package.\n"
-                             "If no, return a JSON object with 'match' set to false and a string 'message' "
-                             "telling the person mentioned in the prompt to step into frame.\n"
-                             "MAKE NO MISTAKES"
-
-                        )
-                    },
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": image
-                        }
-                    }
-                ]
-            }
-        ]
-
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=0,
-            max_tokens=MAX_TOKENS,
-            stream=False,
-        )
-
-        result = response.choices[0].message.content
-
-        return json.loads(result)
+        return max(scores, default=None)

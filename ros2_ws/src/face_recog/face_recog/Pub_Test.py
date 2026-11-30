@@ -22,9 +22,9 @@ class DummyNode(Node):
             10
         )
 
-        # Publish once when the node starts
-        self.publish_goal()
+        # Publish once when the node starts; the name must arrive before the goal
         self.publish_transcript()
+        self.publish_goal()
 
     def publish_goal(self):
         msg = Bool()

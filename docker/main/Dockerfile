@@ -47,6 +47,9 @@ RUN python3 -m pip install --no-cache-dir -r /tmp/requirements-voice.txt \
     # Fetch the wake-word and VAD models now, so the robot needs no internet at first start.
     && python3 -c "import openwakeword; openwakeword.utils.download_models()"
 
+# OpenCV for face_recog. numpy is repeated so this step cannot upgrade it.
+RUN python3 -m pip install --no-cache-dir opencv-python-headless==4.10.0.84 numpy==1.26.4
+
 # Route ALSA applications through the host audio server.
 RUN printf '%s\n' \
     'pcm.!default { type pulse }' \
