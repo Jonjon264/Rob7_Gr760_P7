@@ -3,6 +3,9 @@ import sys
 import threading
 import time
 import rclpy
+import io
+import base64
+from PIL import Image as PILImage
 
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -11,6 +14,7 @@ from std_msgs.msg import Bool
 from std_msgs.msg import String
 from .agent import QwenAgent 
 from pathlib import Path
+
 
 tts_script = Path(os.path.expanduser("~/ros2_ws/src/qwen_voice_manager/qwen_voice_manager/")).resolve().parent.parent
 sys.path.append(str(tts_script))
@@ -28,16 +32,15 @@ class GoalImageNode(Node):
 
 
         
-        self.declare_parameter('goal_topic', 'delivery_goal_reached')
+        self.declare_parameter('goal_topic', '/robot/delivery_goal_reached')
         self.declare_parameter('image_topic', '/camera/camera/color/image_raw')
         self.declare_parameter('Transcript_topic', 'manager/transcripts')
-        self.declare_parameter('max_image_width', 640)  # 0 = no resizing
-        self.declare_parameter('text_topic', 'manager/text') #check this
+        #self.declare_parameter('max_image_width', 640)  # not in use
 
         goal_topic = self.get_parameter('goal_topic').value
         image_topic = self.get_parameter('image_topic').value
         transcript_topic = self.get_parameter('Transcript_topic').value
-        self.max_width = self.get_parameter('max_image_width').value
+        #self.max_width = self.get_parameter('max_image_width').value
 
         
         self.agent = QwenAgent()
@@ -56,28 +59,41 @@ class GoalImageNode(Node):
         self.latest_image = msg
 
     def encode_latest_frame(self):
-        if self.latest_image is None:
+        msg = self.latest_image
+        if msg is None:
             return None
-        frame = self.latest_image
-        
-        return frame
+        try:
+            rawmode = {'rgb8': 'RGB', 'bgr8': 'BGR'}.get(msg.encoding)
+            if rawmode is None:
+                self.get_logger().error(f'Unsupported encoding: {msg.encoding}')
+                return None
+
+            img = PILImage.frombuffer(
+                'RGB', (msg.width, msg.height), bytes(msg.data),
+                'raw', rawmode, msg.step, 1)   # msg.step handles row padding
+
+            img.thumbnail((640, 640))          # optional: shrink for faster model calls
+
+            buf = io.BytesIO()
+            img.save(buf, format='JPEG', quality=80)
+            return base64.b64encode(buf.getvalue()).decode('utf-8')
+        except Exception as e:
+            self.get_logger().error(f'Frame encoding failed: {e}')
+            return None
 
     def goal_callback(self, msg):
-        activated = msg.data and not self.last_goal
-        self.last_goal = msg.data
-        if not activated:
-            return
+        if not msg.data:
+            return                      # ignore False
         if self.latest_image is None:
             self.get_logger().warn('Goal reached but no image received yet')
             return
-        jpeg = self.encode_latest_frame()   # frame at the moment of the goal
+        jpeg = self.encode_latest_frame()
         if jpeg is None:
             self.get_logger().error('JPEG encoding failed')
             return
         threading.Thread(target=self.agent_worker, args=(jpeg,), daemon=True).start()
 
-        # The model call can take up to the 180 s timeout, so run it in a thread;
-        # otherwise the executor would stall and stop processing camera frames
+
 
     def transcript_callback(self, msg):
         self.latest_transcript = msg.data
@@ -101,7 +117,7 @@ class GoalImageNode(Node):
 
                 self.get_logger().info(f'Attempt {attempt}: {reply}')
                 match = reply["match"]
-                response = str(reply["response"])
+                response = str(reply["message"])
 
                 # Speak whatever the agent said (greeting or "please step into frame")
                 self.player.submit(response)
