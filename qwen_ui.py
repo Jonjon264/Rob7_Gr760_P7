@@ -1,22 +1,18 @@
 import base64
+import json
 import mimetypes
 import os
+from pathlib import Path
+import sys
 import threading
 import tkinter as tk
-from tkinter import filedialog, scrolledtext, simpledialog
+from tkinter import filedialog, scrolledtext
 
-from openai import OpenAI
-#4o5p5BXmiHPc5_RmWKnY7eAkdpSsnEpb37PQYSJiSDU
-BASE_URL = "https://observed-polished-lightweight-kind.trycloudflare.com/v1"
-MODEL = "qwen3-vl"
-MAX_TOKENS = 256000
-#4o5p5BXmiHPc5_RmWKnY7eAkdpSsnEpb37PQYSJiSDU
 
-def get_api_key(root):
-    key = os.environ.get("QWEN_API_KEY")
-    if not key:
-        key = simpledialog.askstring("API key", "Enter API key:", show="*", parent=root)
-    return key
+WORKSPACE = Path(__file__).resolve().parent / "ros2_ws"
+sys.path.insert(0, str(WORKSPACE / "src" / "qwen_voice_manager"))
+
+from qwen_voice_manager.agent import MAX_TOKENS, QwenAgent
 
 
 def image_part(path):
@@ -27,9 +23,9 @@ def image_part(path):
 
 
 class App:
-    def __init__(self, root, client):
+    def __init__(self, root, agent):
         self.root = root
-        self.client = client
+        self.agent = agent
         self.history = []
         self.image = None
         self.busy = False
@@ -113,11 +109,15 @@ class App:
     def stream(self):
         reply = ""
         try:
-            resp = self.client.chat.completions.create(
-                model=MODEL,
-                messages=self.history,
+            map_data = json.loads(self.agent.map_file.read_text(encoding="utf-8-sig"))
+            system_prompt = self.agent._system_prompt(map_data)
+            resp = self.agent.client.chat.completions.create(
+                model=self.agent.model,
+                messages=[{"role": "system", "content": system_prompt}, *self.history],
                 max_tokens=MAX_TOKENS,
+                temperature=0,
                 stream=True,
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}},
             )
             for chunk in resp:
                 if chunk.choices and chunk.choices[0].delta.content:
@@ -139,11 +139,9 @@ class App:
 
 def main():
     root = tk.Tk()
-    key = get_api_key(root)
-    if not key:
-        return
-    client = OpenAI(base_url=BASE_URL, api_key=key, timeout=180)
-    App(root, client)
+    config = WORKSPACE / "config"
+    agent = QwenAgent(map_file=config / "map.json", rules_file=config / "rules.txt")
+    App(root, agent)
     root.mainloop()
 
 
