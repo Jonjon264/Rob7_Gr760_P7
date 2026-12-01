@@ -2,12 +2,14 @@
     {
         "x": 0.0,
         "y": 0.0,
+        "orientation": [0.0, 0.0, 0.0, 1.0],
         "name": "Charging Station",
         "descriptor": "Charging station for the robot where it should go when shutting down"
     },
     {
         "x": 0.0,
         "y": -10.0,
+        "orientation": [0.0, 0.0, 0.0, 1.0],
         "name": "Robot Cage",
         "descriptor": "Where the robots are"
     },

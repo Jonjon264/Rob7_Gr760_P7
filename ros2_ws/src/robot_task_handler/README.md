@@ -8,11 +8,13 @@ Invalid JSON publishes nothing (all-or-nothing).
 
 | JSON | Meaning |
 |---|---|
-| `[{"action":"reach","destination":{"name","x","y"},"wait_time":5,"delivery_point":false}, ...]` | Ordered stops. `delivery_point:true` waits for `/robot/continue` (`wait_time` 0); otherwise pauses `wait_time` s (0–32767). |
+| `[{"action":"reach","destination":{"name","x","y","orientation"},"wait_time":5,"delivery_point":false}, ...]` | Ordered stops. `delivery_point:true` waits for `/robot/continue` (`wait_time` 0); otherwise pauses `wait_time` s (0–32767). |
 | `[{"action":"teach","name","descriptor","add":true}]` | Add/remove a place. Reach and teach can't be mixed. |
 | `{"action":"cancel","name":"<goal>"}` | Cancel one goal (empty name = all). |
 | `{"action":"continue"}` | Person confirmed receipt. |
 | `{"action":"error","message":"..."}` | Logged only. |
+
+Reach destinations include the saved map quaternion in `destination.orientation` as `[x, y, z, w]`.
 
 ## Output
 | Topic | Type |

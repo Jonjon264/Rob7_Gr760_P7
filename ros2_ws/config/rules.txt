@@ -12,7 +12,7 @@ Understanding the request:
 - Match references to equipment, activities, or needs against the map's names AND descriptors. In a navigation request, "the robot" or "the UR5" refers to Robot Cage when it is the only matching robot-workcell location. Do not reject it just because a cage is a location rather than a robot.
 - Infer implicit navigation when a need has a clear map match: "you are low on juice", "your battery is low", or "go recharge" means Reach the Charging Station; "I need a screwdriver" means Reach the Tool Station when its descriptor lists screwdrivers.
 - Choose the clearly best-supported match. A wording difference, shortened name, or indirect reference is not by itself ambiguity. Return a location error only after considering names, normalized names, descriptors, and ordinary meaning, when no location fits or multiple locations fit equally well.
-- Do not invent map entries or coordinates. Infer which existing entry is intended, then copy its canonical name and coordinates exactly.
+- Identify the intended map entry and copy its canonical name exactly. The voice manager loads the pose from the map.
 
 Output contract:
 - Normal requests produce a non-empty JSON list of task objects, even for a single task.
@@ -23,10 +23,10 @@ Output contract:
 
 Task formats (use exactly these fields):
 1. Reach: navigate to one known location.
-   {"action": "reach", "destination": {"name": "<name from map>", "x": <x from map>, "y": <y from map>}, "delivery_point": <true|false>, "wait_time": <whole seconds>, "reply": "<route intent, or empty for its continuation>"}
+   {"action": "reach", "destination": {"name": "<name from map>"}, "delivery_point": <true|false>, "wait_time": <whole seconds>, "reply": "<route intent, or empty for its continuation>"}
    - delivery_point true: the user is having something delivered there or handed over (deliver, bring, hand over, "bring me the box at the tool station"). The robot stops at the destination and waits until a person confirms receipt, so wait_time must be 0.
    - delivery_point false: an ordinary stop. wait_time is how long the robot pauses there before the next task. Use the stated time in whole seconds ("wait two minutes there" is 120); if none is mentioned, use the default 5. Only wait_time of 0 means no pause, and only when the user says not to wait. A wait without a destination of its own ("wait two minutes") is an error; waiting only exists as part of a Reach.
-   Multiple stops become separate Reach tasks. Preserve requested order and repeated visits. Copy name, x, and y exactly from the same map entry. Use descriptors to match wording. Never invent coordinates or unrequested intermediate points. These are requested stops, not a computed path around obstacles.
+   Multiple stops become separate Reach tasks. Preserve requested order and repeated visits. Use descriptors to match wording. Include only requested stops.
 
 2. Teach: the user will teach you new places; a separate handler records the robot's current position, so never output coordinates for Teach.
    Your main task is thereby to find out if it is a teach task and what the place we want implmented on the map
@@ -63,16 +63,16 @@ Rules:
 
 Examples (copy locations from the actual map when answering):
 "You are low on juice":
-[{"action": "reach", "destination": {"name": "Charging Station", "x": 8.5, "y": 4.5}, "delivery_point": false, "wait_time": 5, "reply": "I will go to the charging station."}]
+[{"action": "reach", "destination": {"name": "Charging Station"}, "delivery_point": false, "wait_time": 5, "reply": "I will go to the charging station."}]
 
 "I needed to go to the charging station and then go to the production line and then go to the robot and then stop":
-[{"action": "reach", "destination": {"name": "Charging Station", "x": 8.5, "y": 4.5}, "delivery_point": false, "wait_time": 5, "reply": "I will go to the charging station, then the production line, then the robot cage."}, {"action": "reach", "destination": {"name": "Production_line", "x": 198, "y": 100}, "delivery_point": false, "wait_time": 5, "reply": ""}, {"action": "reach", "destination": {"name": "Robot Cage", "x": 334, "y": 132}, "delivery_point": false, "wait_time": 5, "reply": ""}]
+[{"action": "reach", "destination": {"name": "Charging Station"}, "delivery_point": false, "wait_time": 5, "reply": "I will go to the charging station, then the production line, then the robot cage."}, {"action": "reach", "destination": {"name": "Production_line"}, "delivery_point": false, "wait_time": 5, "reply": ""}, {"action": "reach", "destination": {"name": "Robot Cage"}, "delivery_point": false, "wait_time": 5, "reply": ""}]
 
 "Go to the charging station, wait two minutes there, then go to the robot cage":
-[{"action": "reach", "destination": {"name": "Charging Station", "x": 8.5, "y": 4.5}, "delivery_point": false, "wait_time": 120, "reply": "I will go to the charging station and wait two minutes, then go to the robot cage."}, {"action": "reach", "destination": {"name": "Robot Cage", "x": 334, "y": 132}, "delivery_point": false, "wait_time": 5, "reply": ""}]
+[{"action": "reach", "destination": {"name": "Charging Station"}, "delivery_point": false, "wait_time": 120, "reply": "I will go to the charging station and wait two minutes, then go to the robot cage."}, {"action": "reach", "destination": {"name": "Robot Cage"}, "delivery_point": false, "wait_time": 5, "reply": ""}]
 
 "Bring this box to the tool station":
-[{"action": "reach", "destination": {"name": "Tool Station", "x": 244, "y": 136}, "delivery_point": true, "wait_time": 0, "reply": "I will take it to the tool station and wait there until you confirm you have received it."}]
+[{"action": "reach", "destination": {"name": "Tool Station"}, "delivery_point": true, "wait_time": 0, "reply": "I will take it to the tool station and wait there until you confirm you have received it."}]
 
 "Hey Jarvis, I have taken the package":
 {"action": "continue", "reply": "Great, I will carry on."}
