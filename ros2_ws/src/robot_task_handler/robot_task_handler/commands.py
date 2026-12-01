@@ -8,7 +8,7 @@ Qwen agent; this layer only checks shape and number ranges.
 import json
 import math
 from dataclasses import dataclass
-from typing import List, Union
+from typing import List, Tuple, Union
 
 MAX_WAIT_TIME = 32767  # CustomGoal.wait_time is an int16
 
@@ -20,6 +20,7 @@ class Goal:
     goal_id: str
     x: float
     y: float
+    orientation: Tuple[float, float, float, float]
     wait_time: int = 0
     delivery_point: bool = False
 
@@ -87,11 +88,15 @@ def _parse_reach(task):
     destination = task['destination']
     if not isinstance(destination, dict):
         raise ValueError('reach destination must be an object')
-    _require_fields(destination, {'name', 'x', 'y'}, 'destination')
+    _require_fields(destination, {'name', 'x', 'y', 'orientation'}, 'destination')
+    orientation = destination['orientation']
+    if not isinstance(orientation, list) or len(orientation) != 4:
+        raise ValueError('orientation must be a quaternion [x, y, z, w]')
     return Goal(
         goal_id=_text(destination['name'], 'destination name'),
         x=_coordinate(destination['x']),
         y=_coordinate(destination['y']),
+        orientation=tuple(map(_coordinate, orientation)),
         wait_time=wait_time,
         delivery_point=task['delivery_point'],
     )

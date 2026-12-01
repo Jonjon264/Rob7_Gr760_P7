@@ -2,13 +2,58 @@
     {
         "x": 0.0,
         "y": 0.0,
+        "orientation": [0.0, 0.0, 0.0, 1.0],
         "name": "Charging Station",
         "descriptor": "Charging station for the robot where it should go when shutting down"
     },
     {
-        "x": -0.5,
-        "y": -2.0,
+        "x": 0.0,
+        "y": -10.0,
+        "orientation": [0.0, 0.0, 0.0, 1.0],
+        "name": "Robot Cage",
+        "descriptor": "Where the robots are"
+    },
+    {
+        "x": 3.5,
+        "y": -2.3,
+        "orientation": [0.0, 0.0, 0.7,0.7],
+        "name": "Meeting room",
+        "descriptor": "Where we hold meetings"
+    },
+    {
+        "x": -0.7,
+        "y": -1.7,
+        "orientation": [0.0, 0.0, 0.7,0.7],
+        "name": "Workstation",
+        "descriptor": "Where the tools and stuff are"
+    },
+    {
+        "x": -1.0,
+        "y": 7.1,
+        "orientation": [0.0, 0.0, 0.57,0.82],
+        "name": "Warehouse",
+        "descriptor": "Storage and smart production"
+    },
+    {
+        "x": 8.5,
+        "y": 2.7,
+        "orientation": [0.0, 0.0, 0.72,0.69],
+        "name": "Hallway",
+        "descriptor": "For walking through"
+    },
+    {
+        "x": -0.2,
+        "y": 20.4,
+        "orientation": [0.0, 0.0, 0.71,0.70],
         "name": "Kitchen",
-        "descriptor": "Where we eat the food and drink the drinks"
+        "descriptor": "Where the food is prepared"
+    },
+    {
+        "x": -9.5,
+        "y": 38.4,
+        "orientation": [0.0, 0.0, 0.43,0.90],
+        "name": "Entrance",
+        "descriptor": "Where people enter and exit"
     }
+
 ]

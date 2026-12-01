@@ -42,13 +42,11 @@ def split_reply(output):
 
 # ---------------------------------------------------------------- validation
 def validate(cmd, map_data):
-    """Return cmd if it is a valid task list or standalone object, else raise ValueError."""
+    """Validate model output and load reach poses from the map."""
     if isinstance(cmd, list):
         if not cmd:
             raise ValueError("task list must not be empty")
-        for task in cmd:
-            validate_task(task, map_data)
-        return cmd
+        return [validate_task(task, map_data) for task in cmd]
     if not isinstance(cmd, dict):
         raise ValueError("output must be a task list or a standalone cancel/continue/error object")
 
@@ -70,7 +68,7 @@ def validate(cmd, map_data):
 
 
 def validate_task(cmd, map_data):
-    """Check one entry of a task list (reach or teach)."""
+    """Check one task and return the command to send to the task handler."""
     if not isinstance(cmd, dict):
         raise ValueError("each task must be a JSON object")
     action = cmd.get("action")
@@ -87,30 +85,26 @@ def validate_task(cmd, map_data):
         raise ValueError(f"{action} requires exactly these fields: {sorted(fields)}")
 
     if action == "reach":
-        _validate_reach(cmd, map_data)
-    else:
-        _validate_teach(cmd, map_data)
+        return _validate_reach(cmd, map_data)
+    _validate_teach(cmd, map_data)
     return cmd
 
 
 def _validate_reach(cmd, map_data):
-    # The destination must be an exact copy of a map entry (name, x, y).
     dest = cmd["destination"]
-    known = [{"name": p["name"], "x": p["x"], "y": p["y"]} for p in map_data]
-    if (
-        not isinstance(dest, dict)
-        or set(dest) != {"name", "x", "y"}
-        or type(dest["x"]) not in (int, float)
-        or type(dest["y"]) not in (int, float)
-        or dest not in known
-    ):
-        raise ValueError(f"destination is not on map: {dest}")
+    if not isinstance(dest, dict) or set(dest) != {"name"}:
+        raise ValueError("destination requires only the map location name")
+    matches = [p for p in map_data if p["name"] == dest["name"]]
+    if len(matches) != 1:
+        raise ValueError(f"destination must match exactly one map entry: {dest}")
     if type(cmd["delivery_point"]) is not bool:
         raise ValueError("delivery_point must be true or false")
     if type(cmd["wait_time"]) is not int or not 0 <= cmd["wait_time"] <= MAX_WAIT_TIME:
         raise ValueError(f"wait_time must be a whole number of seconds from 0 to {MAX_WAIT_TIME}")
     if cmd["delivery_point"] and cmd["wait_time"] != 0:
         raise ValueError("wait_time must be 0 for a delivery point")  # it waits for "continue" instead
+    pose = {key: matches[0][key] for key in ("name", "x", "y", "orientation")}
+    return {**cmd, "destination": pose}
 
 
 def _validate_teach(cmd, map_data):

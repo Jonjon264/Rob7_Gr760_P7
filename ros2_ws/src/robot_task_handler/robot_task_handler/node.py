@@ -81,7 +81,8 @@ class TaskHandler(Node):
             goal.goal.header = array.header
             goal.goal.pose.position.x = g.x
             goal.goal.pose.position.y = g.y
-            goal.goal.pose.orientation.w = 1.0  # no heading given: identity orientation
+            orientation = goal.goal.pose.orientation
+            orientation.x, orientation.y, orientation.z, orientation.w = g.orientation
             array.goals.append(goal)
         self.goals_publisher.publish(array)
         self.get_logger().info(f'Published {len(array.goals)} ordered navigation goals')
