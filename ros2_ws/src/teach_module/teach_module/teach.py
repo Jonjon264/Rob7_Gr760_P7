@@ -11,7 +11,7 @@ from nav_msgs.msg import Odometry
 JSON_file = os.path.expanduser("~/ros2_ws/config/map.json")
 
 px, py, ox, oy, oz, ow = 0.0, 0.0, 0.0, 0.0, 0.0, 1.0
-log_path = os.path.expanduser('~/ros2_ws/config/Reach_Log.txt')
+log_path = os.path.expanduser('~/ros2_ws/config/Teach_Log.txt')
 
 
 class Robot_sub(Node):
