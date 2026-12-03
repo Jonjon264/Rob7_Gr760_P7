@@ -1,3 +1,4 @@
+import os
 import uuid
 import rclpy
 import std_msgs.msg
@@ -7,6 +8,8 @@ from interfaces.msg import GoalArray
 from move_base_msgs.msg import MoveBaseActionGoal
 import socket
 import struct
+from datetime import datetime
+import time
 
 MOTION_HOST = ('192.168.1.103', 43893)
 
@@ -20,6 +23,7 @@ class ReachPublisher(Node):
 
     def __init__(self) -> None:
         super().__init__('reach_publisher')
+        self.received_at = {} 
 
         self.goal_reached_publisher = self.create_publisher(
             std_msgs.msg.Bool, '/robot/goal_reached',10)
@@ -57,6 +61,7 @@ class ReachPublisher(Node):
         self.stepping = False 
         self.create_timer(0.2, self.send_heartbeat)
         self.send_simple_command(CMD_CONFIRM_CONN)
+        self.log_path = os.path.expanduser('~/ros2_ws/config/Log.txt')
 
     #UDP stream commands
     def send_simple_command(self, code: int, value: int = 0) -> None:
@@ -99,8 +104,8 @@ class ReachPublisher(Node):
         if not message.goals:
             self.get_logger().warn('Received empty GoalArray, ignoring')
             return
-
         self.queue.extend(message.goals)
+
         self.get_logger().info(f'Queued {len(self.queue)} goals')
         
         if self.current_id is None:
@@ -143,6 +148,7 @@ class ReachPublisher(Node):
         msg.goal.target_pose.pose.orientation.w = goal.goal.pose.orientation.w
 
         self.goal_publisher.publish(msg)
+        self.log_timestamp()
         self.get_logger().info(
             f'Sent goal {self.current_id} ({len(self.queue)} remaining)')
 
@@ -211,6 +217,14 @@ class ReachPublisher(Node):
             
         self.get_logger().warn(f'Cancel requested for unknown goal {message.data}')
 
+    def log_timestamp(self) -> None:
+        """Append the current time to the log file."""
+        try:
+            os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+            with open(self.log_path, 'a') as f:
+                f.write(datetime.now().isoformat(timespec='milliseconds') + '\n')
+        except OSError as exc:
+            self.get_logger().error(f'Writing the log failed: {exc}')
             
 def main(args=None) -> None:
     rclpy.init(args=args)

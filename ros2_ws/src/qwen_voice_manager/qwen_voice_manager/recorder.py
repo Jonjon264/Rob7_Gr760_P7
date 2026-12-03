@@ -12,7 +12,9 @@ VoiceManager only needs two methods: text() to wait for one spoken request,
 and shutdown() to stop listening.
 """
 
+from datetime import datetime
 import logging
+import os
 from pathlib import Path
 from queue import Empty, Queue
 import threading
@@ -41,6 +43,7 @@ class PiRecorder:
         input_device_index=None,          # None = system default microphone
         on_recording_start=None,          # called when the user starts speaking
         on_recording_stop=None,           # called when silence ends the recording
+        silence_log_path='timestamps_speech.txt',  # log timestamps of speech start/stop events
     ):
         self.wake_threshold = wake_threshold
         self.vad_threshold = vad_threshold
@@ -60,6 +63,8 @@ class PiRecorder:
         self.wake = self._load_wake_model(wake_words) if self.use_wake_word else None
         self.vad = self._load_vad()
         self.transcribe = self._load_whisper(model, compute_type, language)
+
+        self.silence_log_path = os.path.expanduser('~/ros2_ws/config/Speech_Log.txt')
 
     # ------------------------------------------------------------------ models
     # Heavy imports stay inside these methods so this file imports on any machine.
@@ -152,6 +157,16 @@ class PiRecorder:
                 return True
         return False
 
+    def _log_silence(self):
+        """Append the current time to the silence log file."""
+        if not self.silence_log_path:
+            return
+        try:
+            with open(self.silence_log_path, 'a') as f:
+                f.write(datetime.now().isoformat(timespec='milliseconds') + '\n')
+        except OSError as exc:
+            log.error('Writing the silence log failed: %s', exc)
+
     def _record_utterance(self):
         """Record from the first spoken frame until silence.
 
@@ -176,7 +191,10 @@ class PiRecorder:
 
             recorded.append(frame)                         # keep silence too, so words are not clipped
             silent = 0 if is_speech else silent + 1
-            if silent >= self.silence_frames or len(recorded) >= self.max_frames:
+            silence_ended = silent >= self.silence_frames
+            if silence_ended or len(recorded) >= self.max_frames:
+                if silence_ended:
+                    self._log_silence()
                 self.on_stop()
                 return np.concatenate(recorded)
         return None
