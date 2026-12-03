@@ -1,5 +1,7 @@
+from datetime import datetime
 import json
 import os
+
 import rclpy
 from rclpy.node import Node
 
@@ -9,11 +11,13 @@ from nav_msgs.msg import Odometry
 JSON_file = os.path.expanduser("~/ros2_ws/config/map.json")
 
 px, py, ox, oy, oz, ow = 0.0, 0.0, 0.0, 0.0, 0.0, 1.0
+log_path = os.path.expanduser('~/ros2_ws/config/Reach_Log.txt')
+
 
 class Robot_sub(Node):
 
     def __init__(self):
-        super().__init__('teach')
+        super().__init__('teach1')
         self.subscription = self.create_subscription(
             Odometry,
             '/odom',
@@ -35,7 +39,7 @@ class Robot_sub(Node):
 class Qwen_sub(Node):
 
     def __init__(self):
-        super().__init__('teach')
+        super().__init__('teach2')
         self.subscription = self.create_subscription(
             CustomTeach,
             '/robot/teach', 
@@ -88,6 +92,15 @@ def main(args=None):
 
         rclpy.shutdown()
 
+def log_timestamp() -> None:
+    """Append the current time to the log file."""
+    try:
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        with open(log_path, 'a') as f:
+            f.write(datetime.now().isoformat(timespec='milliseconds') + '\n')
+    except OSError as exc:
+        return
+
 
 def teach_point(self, x, y, orientation, name, descriptor):
 
@@ -108,8 +121,9 @@ def teach_point(self, x, y, orientation, name, descriptor):
             json.dump(waypoints, file, indent=4)
 
         self.get_logger().info('Point added to JSON file.')
+        log_timestamp()
     else:
-        self.get_logger().info('Could not find JSON file."')
+        self.get_logger().info('Could not find JSON file.')
 
 def delete_point(self, name):
     #Delete Point from JSON file
@@ -122,8 +136,10 @@ def delete_point(self, name):
             json.dump(waypoints, file, indent=4)
 
         self.get_logger().info('Point deleted from JSON file.')
+        log_timestamp()
     else:
-        self.get_logger().info('Could not find JSON file."')
+        self.get_logger().info('Could not find JSON file.')
+
 
 def delete_this_point(self, x, y):
     #Deleting the closest point to the robot's current position from the JSON file
@@ -151,6 +167,7 @@ def delete_this_point(self, x, y):
         with open(JSON_file, 'w') as file:
             json.dump(waypoints, file, indent=4)
 
+        log_timestamp()
         self.get_logger().info('Closest point deleted from JSON file.')
 
 
