@@ -1,0 +1,21 @@
+<!-- PC side DDS config. PC_IP = this PC's address on the robot network, PI_IP = the Pi running the bridge.
+     Multicast stays on so it works whether or not the Pi uses its peer-list config; the Peer makes it work over Wi-Fi. -->
+<CycloneDDS>
+    <Domain id="any">
+        <General>
+            <Interfaces>
+                <NetworkInterface address="${PC_IP}"/>
+            </Interfaces>
+        </General>
+        <Discovery>
+            <ParticipantIndex>auto</ParticipantIndex>
+            <MaxAutoParticipantIndex>60</MaxAutoParticipantIndex>
+            <Peers>
+                <Peer address="${PI_IP}"/>
+            </Peers>
+        </Discovery>
+        <Internal>
+            <SocketReceiveBufferSize min="8MB"/>
+        </Internal>
+    </Domain>
+</CycloneDDS>

@@ -1,0 +1,17 @@
+# /lidar_points (PointCloud2, 4 merged Livox) -> /scan, so Nav2 can use its normal LaserScan obstacle layers.
+# Heights are relative to base_link (target_frame), NOT to the floor. Standing X30 body is ~0.5 m above the floor,
+# so -0.30 keeps the floor and its noise out. Raise max_height to ignore low overhangs, lower min_height to see curbs.
+pointcloud_to_laserscan:
+  ros__parameters:
+    target_frame: base_link
+    transform_tolerance: 0.2
+    min_height: -0.30
+    max_height: 0.40
+    angle_min: -3.14159
+    angle_max: 3.14159
+    angle_increment: 0.00436
+    scan_time: 0.1
+    range_min: 0.5     # the robot's own legs and body show up inside this
+    range_max: 20.0
+    use_inf: true
+    inf_epsilon: 1.0

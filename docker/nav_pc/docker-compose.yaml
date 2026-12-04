@@ -1,0 +1,21 @@
+# Nav2 on the PC. Only the x30_nav_real package is mounted and built (inside the container); the Pi's ros2_ws build is untouched.
+services:
+  nav:
+    build: .
+    container_name: x30_nav_pc
+    network_mode: host
+    stdin_open: true
+    tty: true
+    volumes:
+      - ../../ros2_ws/src/x30_nav_real:/nav_ws/src/x30_nav_real
+      - ./cyclonedds_pc.xml:/cyclonedds_pc.xml:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    environment:
+      - ROS_DOMAIN_ID=0
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - CYCLONEDDS_URI=file:///cyclonedds_pc.xml
+      - PC_IP=${PC_IP:?set PC_IP in .env}
+      - PI_IP=${PI_IP:?set PI_IP in .env}
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+    command: bash -c "source /opt/ros/humble/setup.bash && colcon build --symlink-install >/dev/null && source install/setup.bash && ros2 launch x30_nav_real nav_real.launch.py ${NAV_ARGS:-}"

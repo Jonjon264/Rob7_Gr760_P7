@@ -70,3 +70,7 @@ topics:
     topic: /initialpose
     type: geometry_msgs/msg/PoseWithCovarianceStamped
     queue_size: 10
+  -
+    topic: /leg_odom
+    type: nav_msgs/msg/Odometry
+    queue_size: 10
