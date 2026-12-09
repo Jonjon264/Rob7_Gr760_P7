@@ -24,6 +24,8 @@ import time
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
+from datetime import datetime
+import logging
 
 from . import DEFAULT_CONFIG_DIR
 
@@ -31,6 +33,7 @@ from . import DEFAULT_CONFIG_DIR
 STOP_PHRASES = {'stop', 'stop now', 'cancel', 'cancel task', 'cancel the task', 'abort'}
 STOP_REPLY = 'I will cancel the current task.'
 
+log = logging.getLogger(__name__)
 
 class VoiceManager(Node):
     """Parameters and topics are listed in README.md.
@@ -42,6 +45,9 @@ class VoiceManager(Node):
     def __init__(self, agent=None, recorder_factory=None, reply_player=None, **kwargs):
         super().__init__('qwen_voice_manager', **kwargs)
         self._declare_parameters()
+
+        self.reply_log_path = os.path.expanduser('~/ros2_ws/config/Reply_Log.txt')
+        
 
         self.agent = agent if agent is not None else self._build_agent()
         self._recorder_factory = recorder_factory
@@ -175,9 +181,20 @@ class VoiceManager(Node):
                 if generation != self._generation or self._closed.is_set():
                     continue
                 payload = json.dumps(commands, allow_nan=False)
+                self._log_Reply()
                 self.command_publisher.publish(String(data=payload))
             self.get_logger().info(f'Manager output: {payload}')
             self._speak(generation, commands, reply)
+
+    def _log_Reply(self):
+        """Append the current time to the silence log file."""
+        if not self.reply_log_path:
+            return
+        try:
+            with open(self.reply_log_path, 'a') as f:
+                f.write(datetime.now().isoformat(timespec='milliseconds') + '\n')
+        except OSError as exc:
+            log.error('Writing the silence log failed: %s', exc)
 
     def _publish_transcripts(self):
         while not self._transcripts.empty():

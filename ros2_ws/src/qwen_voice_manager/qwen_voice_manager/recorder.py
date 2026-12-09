@@ -65,6 +65,7 @@ class PiRecorder:
         self.transcribe = self._load_whisper(model, compute_type, language)
 
         self.silence_log_path = os.path.expanduser('~/ros2_ws/config/Speech_Log.txt')
+        self.transcription_log_path = os.path.expanduser('~/ros2_ws/config/Text_Log.txt')
 
     # ------------------------------------------------------------------ models
     # Heavy imports stay inside these methods so this file imports on any machine.
@@ -221,7 +222,20 @@ class PiRecorder:
         if text and not self._closed.is_set():
             if callback is not None:
                 callback(text)
+        self._log_transcription()
         return text or None
+
+    
+    def _log_transcription(self):
+        """Append the current time to the silence log file."""
+        if not self.transcription_log_path:
+            return
+        try:
+            with open(self.transcription_log_path, 'a') as f:
+                f.write(datetime.now().isoformat(timespec='milliseconds') + '\n')
+        except OSError as exc:
+            log.error('Writing the silence log failed: %s', exc)
+
 
     def shutdown(self):
         """Stop the microphone and make any blocked text() call return."""
