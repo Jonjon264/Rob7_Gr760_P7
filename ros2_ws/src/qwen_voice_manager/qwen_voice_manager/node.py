@@ -99,7 +99,7 @@ class VoiceManager(Node):
             'request_timeout': 30.0,
             # text to speech
             'tts_enabled': True,
-            'tts_model': str(config_dir / 'piper' / 'en_US-hfc_male-medium.onnx'),
+            'tts_model': str(config_dir / 'piper' / 'en_US-amy-low.onnx'),
             'output_device_index': -1,
         }
         for name, value in defaults.items():
