@@ -8,8 +8,9 @@ import numpy as np
 DETECTOR_MODEL = 'face_detection_yunet_2023mar.onnx'
 RECOGNIZER_MODEL = 'face_recognition_sface_2021dec.onnx'
 PHOTO_SUFFIXES = {'.jpg', '.jpeg', '.png', '.webp'}
-DETECT_SIDE = 640  # YuNet only finds faces up to about 300 px, so close-ups must be shrunk
+DETECT_SIDE = 320  # YuNet only finds faces up to about 300 px, so close-ups must be shrunk
 
+cv2.setNumThreads(1)  # YuNet and SFace are already parallelized, so avoid oversubscription
 
 def frame_to_bgr(msg):
     """Convert an rgb8 or bgr8 sensor_msgs/Image to a BGR array, else None."""
