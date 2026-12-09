@@ -14,7 +14,7 @@ from openai import OpenAI
 from . import DEFAULT_CONFIG_DIR
 from .validation import ACTIONS, parse_json, split_reply, validate
 
-DEFAULT_BASE_URL = "https://viewed-piece-spending-comparable.trycloudflare.com/v1"
+DEFAULT_BASE_URL = "https://environment-interventions-warner-beneficial.trycloudflare.com/v1"
 DEFAULT_API_KEY = "4o5p5BXmiHPc5_RmWKnY7eAkdpSsnEpb37PQYSJiSDU"  # QWEN_API_KEY env var overrides
 MAX_TOKENS = 265000
 
