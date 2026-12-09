@@ -101,5 +101,6 @@ services:
       - |
         set -e
         source /opt/ros/humble/setup.bash
-        exec ros2 launch realsense2_camera rs_launch.py
-    
+        exec ros2 launch realsense2_camera rs_launch.py \
+          depth_module.profile:=640x480x15 \
+          rgb_camera.profile:=640x480x15
